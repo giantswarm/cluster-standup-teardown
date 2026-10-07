@@ -16,6 +16,8 @@ import (
 	"github.com/giantswarm/clustertest/v5/pkg/utils"
 	"github.com/giantswarm/clustertest/v5/pkg/wait"
 	cr "sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/vcluster"
 )
 
 // Client is the client responsible for handling standing up a given cluster
@@ -85,8 +87,9 @@ func (c *Client) Standup(cluster *application.Cluster) (*application.Cluster, er
 		for _, fn := range c.ClusterReady {
 			fn(client)
 		}
-	} else {
-		// If no custom check functions are provided we default to checking for a single control plane node being ready
+	} else if cluster.Provider != vcluster.Provider {
+		// If no custom check functions are provided we default to checking for a single control plane node being ready.
+		// vcluster has no control plane nodes and clustertest already waits for it to be ready.
 		Eventually(
 			wait.AreNumNodesReady(ctx, client, 1, &cr.MatchingLabels{"node-role.kubernetes.io/control-plane": ""}),
 			20*time.Minute, 15*time.Second,

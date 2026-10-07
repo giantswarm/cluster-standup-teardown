@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a `vcluster` ClusterBuilder, used with the `vcluster` kube context. Its lifecycle is handled by clustertest and it ignores cluster app values.
+- Add the optional `ReadyChecker` interface so builders can replace the default cluster ready checks.
+
 ## [6.0.10] - 2026-10-01
 
 ### Changed

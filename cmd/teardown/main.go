@@ -9,6 +9,7 @@ import (
 	. "github.com/onsi/gomega" // nolint:staticcheck
 
 	"github.com/giantswarm/cluster-standup-teardown/v6/cmd/standup/types"
+	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/vcluster"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/teardown"
 
 	"github.com/giantswarm/clustertest/v5"
@@ -88,7 +89,12 @@ func run(cmd *cobra.Command, args []string) error {
 
 	provider := application.Provider(provider)
 
-	cluster := application.NewClusterApp(clusterName, provider).WithOrg(organization.New(orgName))
+	var cluster *application.Cluster
+	if provider == vcluster.Provider {
+		cluster = (&vcluster.ClusterBuilder{}).NewClusterApp(clusterName, orgName, nil)
+	} else {
+		cluster = application.NewClusterApp(clusterName, provider).WithOrg(organization.New(orgName))
+	}
 
 	err = teardown.New(framework).Teardown(cluster)
 	if err != nil {

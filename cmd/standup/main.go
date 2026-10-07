@@ -24,6 +24,7 @@ import (
 	"github.com/giantswarm/cluster-standup-teardown/v6/cmd/standup/types"
 	cb "github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capz"
+	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/vcluster"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/standup"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/values"
 )
@@ -130,12 +131,19 @@ func run(cmd *cobra.Command, args []string) error {
 				Organization: orgName,
 			})
 	} else {
-		cluster = clusterBuilder.NewClusterApp(clusterName, orgName, clusterValuesOverrides).
-			WithRelease(application.ReleasePair{
-				Version: releaseVersion,
-				Commit:  releaseCommit,
-			}).
-			WithAppVersions(clusterVersion)
+		cluster = clusterBuilder.NewClusterApp(clusterName, orgName, clusterValuesOverrides)
+		if cluster.Provider != vcluster.Provider {
+			cluster = cluster.
+				WithRelease(application.ReleasePair{
+					Version: releaseVersion,
+					Commit:  releaseCommit,
+				}).
+				WithAppVersions(clusterVersion)
+		}
+
+		if checker, ok := clusterBuilder.(cb.ReadyChecker); ok {
+			clusterReadyFns = checker.ReadyChecks()
+		}
 	}
 
 	if provider == application.ProviderEKS || provider == capz.ProviderAKS {

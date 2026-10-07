@@ -63,6 +63,10 @@ contexts:
     user: grizzly-admin
   name: capa
 - context:
+    cluster: grizzly
+    user: grizzly-admin
+  name: vcluster
+- context:
     cluster: gcapeverde
     user: gcapeverde-admin
   name: capv

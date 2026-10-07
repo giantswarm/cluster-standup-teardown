@@ -13,6 +13,7 @@ import (
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capv"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capvcd"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capz"
+	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/vcluster"
 )
 
 func Test_GetClusterBuilderForContext(t *testing.T) {
@@ -64,6 +65,11 @@ func Test_GetClusterBuilderForContext(t *testing.T) {
 		{
 			inputValues:   "capmox",
 			expected:      &capmox.ClusterBuilder{},
+			expectedError: false,
+		},
+		{
+			inputValues:   "vcluster",
+			expected:      &vcluster.ClusterBuilder{},
 			expectedError: false,
 		},
 		{

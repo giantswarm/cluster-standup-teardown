@@ -9,6 +9,7 @@ import (
 
 	"github.com/giantswarm/clustertest/v5"
 	"github.com/giantswarm/clustertest/v5/pkg/application"
+	"github.com/giantswarm/clustertest/v5/pkg/client"
 	"github.com/giantswarm/clustertest/v5/pkg/env"
 	"github.com/giantswarm/clustertest/v5/pkg/logger"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capv"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capvcd"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/capz"
+	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder/providers/vcluster"
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/values"
 )
 
@@ -24,6 +26,12 @@ import (
 type ClusterBuilder interface {
 	NewClusterApp(clusterName string, orgName string, clusterValuesOverrides []string) *application.Cluster
 	KubeContext() string
+}
+
+// ReadyChecker is an optional interface for ClusterBuilders that provide their own cluster ready checks.
+// When implemented, the returned checks replace the default node checks, even if the list is empty.
+type ReadyChecker interface {
+	ReadyChecks() []func(*client.Client)
 }
 
 // LoadOrBuildCluster attempts to load a pre-built workload cluster if the appropriate env vars are set and if not will build a new Cluster
@@ -44,7 +52,10 @@ func LoadOrBuildCluster(framework *clustertest.Framework, clusterBuilder Cluster
 	)
 
 	// Apply app overrides from E2E_OVERRIDE_VERSIONS for Release CR apps
-	cluster = ApplyAppOverridesFromEnv(cluster)
+	// vcluster has no Release so there is nothing to override
+	if cluster.Provider != vcluster.Provider {
+		cluster = ApplyAppOverridesFromEnv(cluster)
+	}
 
 	return cluster
 }
@@ -158,6 +169,7 @@ func GetClusterBuilderForContext(context string) (ClusterBuilder, error) {
 		&capv.ClusterBuilder{}, &capz.PrivateClusterBuilder{},
 		&capvcd.ClusterBuilder{},
 		&capz.ClusterBuilder{}, &capz.ManagedClusterBuilder{},
+		&vcluster.ClusterBuilder{},
 	}
 
 	for _, builder := range knownBuilders {
