@@ -158,6 +158,7 @@ Flags:
       --cluster-version string        The version of the cluster app to install (default "latest")
       --context string                The kubernetes context of the management cluster to use (required)
       --control-plane-nodes int       The number of control plane nodes to wait for being ready (default 1)
+      --description string            The description of the cluster, overrides the one from the cluster values
   -h, --help                          help for standup
       --output string                 The directory to store the results.json and kubeconfig in (default "./")
       --provider string               The provider (defaults to the provider of the cluster type)

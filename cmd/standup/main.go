@@ -21,6 +21,7 @@ import (
 	"github.com/spf13/cobra"
 	apitypes "k8s.io/apimachinery/pkg/types"
 	cr "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/yaml"
 
 	"github.com/giantswarm/cluster-standup-teardown/v6/cmd/standup/types"
 	cb "github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder"
@@ -44,6 +45,7 @@ var (
 	kubeContext     string
 	clusterType     string
 	clusterValues   string
+	description     string
 	releaseVersion  string
 	releaseCommit   string
 	clusterVersion  string
@@ -83,6 +85,7 @@ func init() {
 	standupCmd.Flags().StringVar(&clusterType, "cluster-type", "", "The type of cluster to build, e.g. capa, capa-private-proxy, eks, capz, aks, capv, capvcd (defaults to the value of --context)")
 
 	standupCmd.Flags().StringVar(&clusterValues, "cluster-values", "", "The path to the cluster app values")
+	standupCmd.Flags().StringVar(&description, "description", "", "The description of the cluster, overrides the one from the cluster values")
 	standupCmd.Flags().IntVar(&controlPlaneNodes, "control-plane-nodes", 1, "The number of control plane nodes to wait for being ready")
 	standupCmd.Flags().IntVar(&workerNodes, "worker-nodes", 1, "The number of worker nodes to wait for being ready")
 	standupCmd.Flags().StringVar(&outputDirectory, "output", "./", "The directory to store the results.json and kubeconfig in")
@@ -125,6 +128,15 @@ func run(cmd *cobra.Command, args []string) error {
 	orgName := utils.GenerateRandomName("t")
 
 	clusterValuesOverrides := []string{values.MustLoadValuesFile(clusterValues)}
+	if description != "" {
+		descriptionValues, err := yaml.Marshal(map[string]any{
+			"global": map[string]any{"metadata": map[string]any{"description": description}},
+		})
+		if err != nil {
+			return err
+		}
+		clusterValuesOverrides = append(clusterValuesOverrides, string(descriptionValues))
+	}
 
 	var cluster *application.Cluster
 	clusterBuilder, err := cb.GetClusterBuilderForContext(clusterType)
@@ -138,11 +150,20 @@ func run(cmd *cobra.Command, args []string) error {
 				Version: releaseVersion,
 				Commit:  releaseCommit,
 			}).
-			WithAppVersions(clusterVersion).WithOrg(organization.New(orgName)).
-			WithAppValuesFile(path.Clean(clusterValues), &application.TemplateValues{
-				ClusterName:  clusterName,
-				Organization: orgName,
-			})
+			WithAppVersions(clusterVersion).WithOrg(organization.New(orgName))
+		templateValues := &application.TemplateValues{
+			ClusterName:  clusterName,
+			Organization: orgName,
+		}
+		if description != "" {
+			mergedValues, err := values.Merge(clusterValuesOverrides...)
+			if err != nil {
+				return err
+			}
+			cluster = cluster.WithAppValues(mergedValues, templateValues)
+		} else {
+			cluster = cluster.WithAppValuesFile(path.Clean(clusterValues), templateValues)
+		}
 	} else {
 		cluster = clusterBuilder.NewClusterApp(clusterName, orgName, clusterValuesOverrides).
 			WithRelease(application.ReleasePair{
