@@ -149,16 +149,18 @@ Usage:
   standup [flags]
 
 Examples:
-standup --provider aws --context capa
+standup --context capa
+standup --context teleport.giantswarm.io-mymc --cluster-type eks
 
 Flags:
+      --cluster-type string           The type of cluster to build, e.g. capa, capa-private-proxy, eks, capz, aks, capv, capvcd (defaults to the value of --context)
       --cluster-values string         The path to the cluster app values
       --cluster-version string        The version of the cluster app to install (default "latest")
-      --context string                The kubernetes context to use (required)
+      --context string                The kubernetes context of the management cluster to use (required)
       --control-plane-nodes int       The number of control plane nodes to wait for being ready (default 1)
   -h, --help                          help for standup
       --output string                 The directory to store the results.json and kubeconfig in (default "./")
-      --provider string               The provider (required)
+      --provider string               The provider (defaults to the provider of the cluster type)
       --release string                The version of the Release to use (default "latest")
       --release-commit string         The git commit to get the Release version from (defaults to main default if unset)
       --wait-for-apps-ready           Wait until all default apps are installed
@@ -169,7 +171,13 @@ Flags:
 
 ```
 export E2E_KUBECONFIG=/path/to/kubeconfig
-standup --provider aws --context capa
+standup --context capa
+```
+
+By default the cluster builder is chosen from the context name. To use a management cluster whose context has a different name, set the cluster type explicitly:
+
+```
+standup --context teleport.giantswarm.io-mymc --cluster-type eks
 ```
 
 ### teardown

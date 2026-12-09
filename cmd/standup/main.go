@@ -33,13 +33,14 @@ var (
 	standupCmd = &cobra.Command{
 		Use:     "standup",
 		Long:    "Standup create a test workload cluster in a standard, reproducible way.\nA valid Management Cluster kubeconfig must be available and set to the `E2E_KUBECONFIG` environment variable.",
-		Example: "standup --provider aws --context capa",
+		Example: "standup --context capa\nstandup --context teleport.giantswarm.io-mymc --cluster-type eks",
 		Args:    cobra.NoArgs,
 		RunE:    run,
 	}
 
 	provider        string
 	kubeContext     string
+	clusterType     string
 	clusterValues   string
 	releaseVersion  string
 	releaseCommit   string
@@ -75,8 +76,9 @@ var (
 )
 
 func init() {
-	standupCmd.Flags().StringVar(&provider, "provider", "", "The provider (required)")
-	standupCmd.Flags().StringVar(&kubeContext, "context", "", "The kubernetes context to use (required)")
+	standupCmd.Flags().StringVar(&provider, "provider", "", "The provider (defaults to the provider of the cluster type)")
+	standupCmd.Flags().StringVar(&kubeContext, "context", "", "The kubernetes context of the management cluster to use (required)")
+	standupCmd.Flags().StringVar(&clusterType, "cluster-type", "", "The type of cluster to build, e.g. capa, capa-private-proxy, eks, capz, aks, capv, capvcd (defaults to the value of --context)")
 
 	standupCmd.Flags().StringVar(&clusterValues, "cluster-values", "", "The path to the cluster app values")
 	standupCmd.Flags().IntVar(&controlPlaneNodes, "control-plane-nodes", 1, "The number of control plane nodes to wait for being ready")
@@ -89,7 +91,6 @@ func init() {
 
 	standupCmd.Flags().BoolVar(&waitForApps, "wait-for-apps-ready", false, "Wait until all default apps are installed")
 
-	_ = standupCmd.MarkFlagRequired("provider")
 	_ = standupCmd.MarkFlagRequired("context")
 }
 
@@ -114,17 +115,23 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	provider := application.Provider(provider)
+	if clusterType == "" {
+		clusterType = kubeContext
+	}
+
 	clusterName := utils.GenerateRandomName("t")
 	orgName := utils.GenerateRandomName("t")
 
 	clusterValuesOverrides := []string{values.MustLoadValuesFile(clusterValues)}
 
 	var cluster *application.Cluster
-	clusterBuilder, err := cb.GetClusterBuilderForContext(kubeContext)
+	clusterBuilder, err := cb.GetClusterBuilderForContext(clusterType)
 	if err != nil {
-		fmt.Printf("Failed to automatically get cluster builder based on context, falling back to building out a cluster...\n")
-		cluster = application.NewClusterApp(clusterName, provider).
+		if provider == "" {
+			return fmt.Errorf("no cluster builder found for cluster type %q, please set --provider", clusterType)
+		}
+		fmt.Printf("Failed to automatically get cluster builder for cluster type %q, falling back to building out a cluster...\n", clusterType)
+		cluster = application.NewClusterApp(clusterName, application.Provider(provider)).
 			WithRelease(application.ReleasePair{
 				Version: releaseVersion,
 				Commit:  releaseCommit,
@@ -141,7 +148,12 @@ func run(cmd *cobra.Command, args []string) error {
 				Commit:  releaseCommit,
 			}).
 			WithAppVersions(clusterVersion)
+		if provider != "" {
+			cluster.Provider = application.Provider(provider)
+		}
 	}
+
+	provider := cluster.Provider
 
 	if provider == application.ProviderEKS || provider == capz.ProviderAKS {
 		// As EKS and AKS have a managed control plane (no control-plane nodes are

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `standup`: add `--cluster-type` flag to choose the cluster builder independently of the management cluster context. `--provider` is now optional and defaults to the provider of the cluster type.
+
 ## [6.2.0] - 2026-12-09
 
 ### Added
