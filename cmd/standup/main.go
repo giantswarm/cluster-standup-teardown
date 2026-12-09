@@ -29,6 +29,8 @@ import (
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/values"
 )
 
+const controlPlaneLabel = "node-role.kubernetes.io/control-plane"
+
 var (
 	standupCmd = &cobra.Command{
 		Use:     "standup",
@@ -60,14 +62,14 @@ var (
 			// each further one needs a full machine provisioning, which can take up to 10 minutes on slower providers
 			// (e.g. Cloud Director).
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, controlPlaneNodes, &cr.MatchingLabels{"node-role.kubernetes.io/control-plane": ""}),
+				wait.AreNumNodesReady(context.Background(), wcClient, controlPlaneNodes, &cr.MatchingLabels{controlPlaneLabel: ""}),
 				wait.WithTimeout(time.Duration(controlPlaneNodes)*10*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)
 		},
 		func(wcClient *client.Client) {
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{"node-role.kubernetes.io/control-plane"}),
+				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{controlPlaneLabel}),
 				wait.WithTimeout(20*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)
@@ -160,7 +162,7 @@ func run(cmd *cobra.Command, args []string) error {
 		// visible in the workload cluster) we only check for worker nodes being ready
 		clusterReadyFns = []func(wcClient *client.Client){func(wcClient *client.Client) {
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{"node-role.kubernetes.io/control-plane"}),
+				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{controlPlaneLabel}),
 				wait.WithTimeout(20*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)

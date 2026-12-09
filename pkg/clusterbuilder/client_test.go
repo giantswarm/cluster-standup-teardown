@@ -1,7 +1,6 @@
 package clusterbuilder
 
 import (
-	"os"
 	"reflect"
 	"testing"
 
@@ -159,12 +158,7 @@ func Test_ApplyAppOverridesFromEnv(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			// Set environment variable
-			if tc.envValue != "" {
-				os.Setenv(env.OverrideVersions, tc.envValue) // #nosec G104
-				defer os.Unsetenv(env.OverrideVersions)
-			} else {
-				os.Unsetenv(env.OverrideVersions)
-			}
+			t.Setenv(env.OverrideVersions, tc.envValue)
 
 			// Create a test cluster
 			cluster := application.NewClusterApp("test-cluster", tc.provider)
@@ -216,8 +210,7 @@ func Test_ApplyAppOverridesFromEnv_VersionFormat(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			os.Setenv(env.OverrideVersions, tc.envValue) // #nosec G104
-			defer os.Unsetenv(env.OverrideVersions)
+			t.Setenv(env.OverrideVersions, tc.envValue)
 
 			cluster := application.NewClusterApp("test-cluster", application.ProviderAWS)
 			result := ApplyAppOverridesFromEnv(cluster)
@@ -259,8 +252,7 @@ func Test_ApplyAppOverridesFromEnv_DoesNotMutateClusterApp(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			os.Setenv(env.OverrideVersions, tc.envValue) // #nosec G104
-			defer os.Unsetenv(env.OverrideVersions)
+			t.Setenv(env.OverrideVersions, tc.envValue)
 
 			cluster := application.NewClusterApp("test-cluster", tc.provider)
 

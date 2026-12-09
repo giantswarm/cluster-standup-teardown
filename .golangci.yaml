@@ -7,6 +7,11 @@ linters:
   enable:
     - gosec
     - goconst
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - goconst
 
 issues:
   max-issues-per-linter: 0
