@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.2.0] - 2026-12-09
+
 ### Added
 
 - Export and scrape Hubble flow metrics for drops and policy verdicts on test clusters, to show which workloads network policies deny.
@@ -705,7 +707,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `standup` and `teardown` CLIs
 - Dockerfile containing the two CLIs
 
-[Unreleased]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.1.5...HEAD
+[Unreleased]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.2.0...HEAD
+[6.2.0]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.1.5...v6.2.0
 [6.1.5]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.1.4...v6.1.5
 [6.1.4]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.1.3...v6.1.4
 [6.1.3]: https://github.com/giantswarm/cluster-standup-teardown/compare/v6.1.2...v6.1.3
