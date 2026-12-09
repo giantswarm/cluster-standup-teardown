@@ -15,3 +15,16 @@ global:
       vmSize: Standard_B4as_v2
       minSize: 2
       maxSize: 5
+
+  apps:
+    cilium:
+      values:
+        hubble:
+          metrics:
+            enabled:
+              - drop:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace,traffic_direction
+              - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace,traffic_direction
+    ciliumServiceMonitors:
+      values:
+        hubbleMetrics:
+          enabled: true

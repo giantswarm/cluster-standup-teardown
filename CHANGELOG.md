@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Export and scrape Hubble flow metrics for drops and policy verdicts on test clusters, to show which workloads network policies deny.
+
 ## [6.1.5] - 2026-11-17
 
 ### Changed
