@@ -21,6 +21,7 @@ import (
 	"github.com/spf13/cobra"
 	apitypes "k8s.io/apimachinery/pkg/types"
 	cr "sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/yaml"
 
 	"github.com/giantswarm/cluster-standup-teardown/v6/cmd/standup/types"
 	cb "github.com/giantswarm/cluster-standup-teardown/v6/pkg/clusterbuilder"
@@ -29,18 +30,22 @@ import (
 	"github.com/giantswarm/cluster-standup-teardown/v6/pkg/values"
 )
 
+const controlPlaneLabel = "node-role.kubernetes.io/control-plane"
+
 var (
 	standupCmd = &cobra.Command{
 		Use:     "standup",
 		Long:    "Standup create a test workload cluster in a standard, reproducible way.\nA valid Management Cluster kubeconfig must be available and set to the `E2E_KUBECONFIG` environment variable.",
-		Example: "standup --provider aws --context capa",
+		Example: "standup --context capa\nstandup --context teleport.giantswarm.io-mymc --cluster-type eks",
 		Args:    cobra.NoArgs,
 		RunE:    run,
 	}
 
 	provider        string
 	kubeContext     string
+	clusterType     string
 	clusterValues   string
+	description     string
 	releaseVersion  string
 	releaseCommit   string
 	clusterVersion  string
@@ -59,14 +64,14 @@ var (
 			// each further one needs a full machine provisioning, which can take up to 10 minutes on slower providers
 			// (e.g. Cloud Director).
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, controlPlaneNodes, &cr.MatchingLabels{"node-role.kubernetes.io/control-plane": ""}),
+				wait.AreNumNodesReady(context.Background(), wcClient, controlPlaneNodes, &cr.MatchingLabels{controlPlaneLabel: ""}),
 				wait.WithTimeout(time.Duration(controlPlaneNodes)*10*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)
 		},
 		func(wcClient *client.Client) {
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{"node-role.kubernetes.io/control-plane"}),
+				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{controlPlaneLabel}),
 				wait.WithTimeout(20*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)
@@ -75,10 +80,12 @@ var (
 )
 
 func init() {
-	standupCmd.Flags().StringVar(&provider, "provider", "", "The provider (required)")
-	standupCmd.Flags().StringVar(&kubeContext, "context", "", "The kubernetes context to use (required)")
+	standupCmd.Flags().StringVar(&provider, "provider", "", "The provider (defaults to the provider of the cluster type)")
+	standupCmd.Flags().StringVar(&kubeContext, "context", "", "The kubernetes context of the management cluster to use (required)")
+	standupCmd.Flags().StringVar(&clusterType, "cluster-type", "", "The type of cluster to build, e.g. capa, capa-private-proxy, eks, capz, aks, capv, capvcd (defaults to the value of --context)")
 
 	standupCmd.Flags().StringVar(&clusterValues, "cluster-values", "", "The path to the cluster app values")
+	standupCmd.Flags().StringVar(&description, "description", "", "The description of the cluster, overrides the one from the cluster values")
 	standupCmd.Flags().IntVar(&controlPlaneNodes, "control-plane-nodes", 1, "The number of control plane nodes to wait for being ready")
 	standupCmd.Flags().IntVar(&workerNodes, "worker-nodes", 1, "The number of worker nodes to wait for being ready")
 	standupCmd.Flags().StringVar(&outputDirectory, "output", "./", "The directory to store the results.json and kubeconfig in")
@@ -89,7 +96,6 @@ func init() {
 
 	standupCmd.Flags().BoolVar(&waitForApps, "wait-for-apps-ready", false, "Wait until all default apps are installed")
 
-	_ = standupCmd.MarkFlagRequired("provider")
 	_ = standupCmd.MarkFlagRequired("context")
 }
 
@@ -114,26 +120,50 @@ func run(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	provider := application.Provider(provider)
+	if clusterType == "" {
+		clusterType = kubeContext
+	}
+
 	clusterName := utils.GenerateRandomName("t")
 	orgName := utils.GenerateRandomName("t")
 
 	clusterValuesOverrides := []string{values.MustLoadValuesFile(clusterValues)}
+	if description != "" {
+		descriptionValues, err := yaml.Marshal(map[string]any{
+			"global": map[string]any{"metadata": map[string]any{"description": description}},
+		})
+		if err != nil {
+			return err
+		}
+		clusterValuesOverrides = append(clusterValuesOverrides, string(descriptionValues))
+	}
 
 	var cluster *application.Cluster
-	clusterBuilder, err := cb.GetClusterBuilderForContext(kubeContext)
+	clusterBuilder, err := cb.GetClusterBuilderForContext(clusterType)
 	if err != nil {
-		fmt.Printf("Failed to automatically get cluster builder based on context, falling back to building out a cluster...\n")
-		cluster = application.NewClusterApp(clusterName, provider).
+		if provider == "" {
+			return fmt.Errorf("no cluster builder found for cluster type %q, please set --provider", clusterType)
+		}
+		fmt.Printf("Failed to automatically get cluster builder for cluster type %q, falling back to building out a cluster...\n", clusterType)
+		cluster = application.NewClusterApp(clusterName, application.Provider(provider)).
 			WithRelease(application.ReleasePair{
 				Version: releaseVersion,
 				Commit:  releaseCommit,
 			}).
-			WithAppVersions(clusterVersion).WithOrg(organization.New(orgName)).
-			WithAppValuesFile(path.Clean(clusterValues), &application.TemplateValues{
-				ClusterName:  clusterName,
-				Organization: orgName,
-			})
+			WithAppVersions(clusterVersion).WithOrg(organization.New(orgName))
+		templateValues := &application.TemplateValues{
+			ClusterName:  clusterName,
+			Organization: orgName,
+		}
+		if description != "" {
+			mergedValues, err := values.Merge(clusterValuesOverrides...)
+			if err != nil {
+				return err
+			}
+			cluster = cluster.WithAppValues(mergedValues, templateValues)
+		} else {
+			cluster = cluster.WithAppValuesFile(path.Clean(clusterValues), templateValues)
+		}
 	} else {
 		cluster = clusterBuilder.NewClusterApp(clusterName, orgName, clusterValuesOverrides).
 			WithRelease(application.ReleasePair{
@@ -141,14 +171,19 @@ func run(cmd *cobra.Command, args []string) error {
 				Commit:  releaseCommit,
 			}).
 			WithAppVersions(clusterVersion)
+		if provider != "" {
+			cluster.Provider = application.Provider(provider)
+		}
 	}
+
+	provider := cluster.Provider
 
 	if provider == application.ProviderEKS || provider == capz.ProviderAKS {
 		// As EKS and AKS have a managed control plane (no control-plane nodes are
 		// visible in the workload cluster) we only check for worker nodes being ready
 		clusterReadyFns = []func(wcClient *client.Client){func(wcClient *client.Client) {
 			_ = wait.For(
-				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{"node-role.kubernetes.io/control-plane"}),
+				wait.AreNumNodesReady(context.Background(), wcClient, workerNodes, client.DoesNotHaveLabels{controlPlaneLabel}),
 				wait.WithTimeout(20*time.Minute),
 				wait.WithInterval(15*time.Second),
 			)
