@@ -3,7 +3,7 @@ module github.com/giantswarm/cluster-standup-teardown/v6
 go 1.27.3
 
 require (
-	dario.cat/mergo v1.0.2
+	dario.cat/mergo v1.1.0
 	github.com/fluxcd/helm-controller/api v1.7.3
 	github.com/giantswarm/apiextensions-application v0.6.2
 	github.com/giantswarm/clustertest/v5 v5.6.8
